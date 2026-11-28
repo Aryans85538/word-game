@@ -231,14 +231,13 @@ async function isMember(ctx, userId) {
   }
 }
 
-// if the user is not a member, switch the inline message to "needjoin" — NO extra messages
+// if the user is not a member, flag the room so the keyboard shows the "join" button.
+// the game itself stays untouched.
 async function requireMembership(ctx, from, r) {
   const ok = await isMember(ctx, from.id);
   if (ok) return true;
-  r.prevPhase = r.phase;
-  r.phase = 'needjoin';
+  r.needJoin = true;
   scheduleUpdate(r, 0);
-  // completely silent: no text, no alert, no new message
   await ctx.answerCbQuery().catch(() => {});
   return false;
 }
@@ -252,8 +251,9 @@ function createRoom(init) {
     inlineMsgId: init.inlineMsgId,
     chatKey: init.chatKey || null, // stable identifier for the chat (chat_instance)
     players: new Map(),
-    phase: 'lobby', // lobby | starting | round | reveal | done | leaderboard | needjoin
-    prevPhase: null, // remembered when we switch to leaderboard/needjoin, so BACK restores it
+    phase: 'lobby', // lobby | starting | round | reveal | done | leaderboard
+    prevPhase: null, // remembered when we switch to leaderboard, so BACK restores it
+    needJoin: false, // true if a non-member tried to interact
     round: 0,
     word: '',
     tiles: [],
@@ -348,10 +348,6 @@ function roomBody(r) {
   const sep = center('━━━━━━━━━━━━━━');
   const teams = `${sep}\n${center('<b>🔵 تیم آبی</b>')}\n${list('blue')}\n${sep}\n${center('<b>🔴 تیم قرمز</b>')}\n${list('red')}\n${sep}`;
 
-  if (r.phase === 'needjoin') {
-    return `${head}\n\n${center('⚠️ برای بازی کردن، اول باید عضو کانال ما بشی:')}\n\n${center(CHANNEL_LINK)}\n\n${center('بعد از عضویت، دوباره روی دکمه‌ی تیم بزن.')}`;
-  }
-
   if (r.phase === 'lobby') return `${head}\n${center(`👑 میزبان: ${r.hostName}`)}\n\n${teams}`;
   if (r.phase === 'starting') return `${head}\n\n${teams}\n\n${center('🎮 بازی شروع شد! آماده باش…')}`;
   if (r.phase === 'round') {
@@ -397,8 +393,18 @@ const lobbyButtons = (level) => [
 const TILE_ROWS = { 4: [4], 5: [3, 2], 6: [3, 3] };
 
 function roomKeyboard(r) {
-  if (r.phase === 'needjoin') {
-    return [[{ text: '📢 عضو شدن', url: CHANNEL_LINK }]];
+  if (r.needJoin && r.phase === 'lobby') {
+    // the "join" button sits right next to the team buttons, same inline style
+    return [
+      [
+        { text: '🔵 تیم آبی', callback_data: `T:blue:${r.level}` },
+        { text: '🔴 تیم قرمز', callback_data: `T:red:${r.level}` },
+      ],
+      [
+        { text: '📢 عضو شدن', url: CHANNEL_LINK },
+        { text: '▶️ شروع بازی', callback_data: `S:${r.level}` },
+      ],
+    ];
   }
   if (r.phase === 'lobby') return lobbyButtons(r.level);
   if (r.phase === 'round') {
@@ -579,6 +585,7 @@ if (!BOT_TOKEN) {
     if (!cq.inline_message_id) return answer(ctx);
     const r = getOrCreateRoom(cq.inline_message_id, ctx.match[2], cq.from);
     if (!(await requireMembership(ctx, cq.from, r))) return;
+    r.needJoin = false;
     if (!r.chatKey && cq.chat_instance) r.chatKey = cq.chat_instance;
     if (r.phase !== 'lobby') return answer(ctx, 'بازی شروع شده و تیم‌ها قفل شدن.', true);
     const p = getPlayer(r, cq.from);
@@ -593,6 +600,7 @@ if (!BOT_TOKEN) {
     if (!cq.inline_message_id) return answer(ctx);
     const r = getOrCreateRoom(cq.inline_message_id, ctx.match[1], cq.from);
     if (!(await requireMembership(ctx, cq.from, r))) return;
+    r.needJoin = false;
     if (!r.chatKey && cq.chat_instance) r.chatKey = cq.chat_instance;
     if (String(cq.from.id) !== r.hostId) return answer(ctx, 'فقط میزبان می‌تونه بازی رو شروع کنه.', true);
     if (r.phase !== 'lobby') return answer(ctx);
