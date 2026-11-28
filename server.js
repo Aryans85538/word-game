@@ -231,14 +231,15 @@ async function isMember(ctx, userId) {
   }
 }
 
-// if the user is not a member, switch the inline message to "needjoin" phase
+// if the user is not a member, show the "join channel" button and a small alert above the keyboard
 async function requireMembership(ctx, from, r) {
   const ok = await isMember(ctx, from.id);
   if (ok) return true;
   r.prevPhase = r.phase;
   r.phase = 'needjoin';
   scheduleUpdate(r, 0);
-  await ctx.answerCbQuery('اول عضو کانال شو!', { show_alert: true }).catch(() => {});
+  // small message above the keyboard (like "✅ +20")
+  await ctx.answerCbQuery('⚠️ برای بازی، اول عضو کانال شو!', { show_alert: false }).catch(() => {});
   return false;
 }
 
@@ -348,7 +349,7 @@ function roomBody(r) {
   const teams = `${sep}\n${center('<b>🔵 تیم آبی</b>')}\n${list('blue')}\n${sep}\n${center('<b>🔴 تیم قرمز</b>')}\n${list('red')}\n${sep}`;
 
   if (r.phase === 'needjoin') {
-    return `${head}\n\n${center('⚠️ برای بازی کردن، اول باید عضو کانال ما بشی:')}\n\n${center(CHANNEL_LINK)}\n\n${center('بعد از عضویت، روی «عضو شدن» بزن و دوباره وارد بازی شو.')}`;
+    return `${head}\n\n${center('⚠️ برای بازی کردن، اول باید عضو کانال ما بشی:')}\n\n${center(CHANNEL_LINK)}\n\n${center('بعد از عضویت، دوباره روی دکمه‌ی تیم بزن.')}`;
   }
 
   if (r.phase === 'lobby') return `${head}\n${center(`👑 میزبان: ${r.hostName}`)}\n\n${teams}`;
@@ -397,10 +398,7 @@ const TILE_ROWS = { 4: [4], 5: [3, 2], 6: [3, 3] };
 
 function roomKeyboard(r) {
   if (r.phase === 'needjoin') {
-    return [
-      [{ text: '📢 عضو شدن', url: CHANNEL_LINK }],
-      [{ text: '🔙 برگشت به بازی', callback_data: 'BACK' }],
-    ];
+    return [[{ text: '📢 عضو شدن', url: CHANNEL_LINK }]];
   }
   if (r.phase === 'lobby') return lobbyButtons(r.level);
   if (r.phase === 'round') {
@@ -665,12 +663,12 @@ if (!BOT_TOKEN) {
     return answer(ctx, '🏆');
   });
 
-  // go back from the leaderboard / needjoin screen
+  // go back from the leaderboard to the result screen
   bot.action('BACK', (ctx) => {
     const cq = ctx.callbackQuery;
     const r = roomOf(cq);
     if (!r) return answer(ctx);
-    r.phase = r.prevPhase || 'lobby';
+    r.phase = r.prevPhase || 'done';
     r.prevPhase = null;
     scheduleUpdate(r, 0);
     return answer(ctx, '🔙');
