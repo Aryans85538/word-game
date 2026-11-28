@@ -270,14 +270,18 @@ async function requireMembership(ctx, from, r) {
     return true;
   }
 
-  // دکمه عضویت به همان پیام بازی اضافه می‌شود
+  // نمایش دکمه عضویت در پیام بازی
   r.joinButtonShown = true;
   scheduleUpdate(r, 0);
 
-  // فقط وضعیت لودینگ دکمه بسته می‌شود؛ بدون پیام یا هشدار
-  await ctx.answerCbQuery().catch(() => {});
+  // پیام کوتاه برای کاربر غیرعضو
+  await ctx.answerCbQuery(
+    'برای شرکت در بازی، ابتدا عضو کانال شوید.',
+    { show_alert: false }
+  ).catch(() => {});
 
   return false;
+}
 }
 
 // ---------- room ----------
