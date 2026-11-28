@@ -231,15 +231,15 @@ async function isMember(ctx, userId) {
   }
 }
 
-// if the user is not a member, show the "join channel" button and a small alert above the keyboard
+// if the user is not a member, switch the inline message to "needjoin" — NO extra messages
 async function requireMembership(ctx, from, r) {
   const ok = await isMember(ctx, from.id);
   if (ok) return true;
   r.prevPhase = r.phase;
   r.phase = 'needjoin';
   scheduleUpdate(r, 0);
-  // small message above the keyboard (like "✅ +20")
-  await ctx.answerCbQuery('⚠️ برای بازی، اول عضو کانال شو!', { show_alert: false }).catch(() => {});
+  // completely silent: no text, no alert, no new message
+  await ctx.answerCbQuery().catch(() => {});
   return false;
 }
 
