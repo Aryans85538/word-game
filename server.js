@@ -231,14 +231,15 @@ async function isMember(ctx, userId) {
   }
 }
 
-// if the user is not a member, flag the room so the keyboard shows the "join" button.
-// the game itself stays untouched.
+// if the user is not a member, flag the room and show a short message above the keyboard.
+// the game stays untouched.
 async function requireMembership(ctx, from, r) {
   const ok = await isMember(ctx, from.id);
   if (ok) return true;
   r.needJoin = true;
   scheduleUpdate(r, 0);
-  await ctx.answerCbQuery().catch(() => {});
+  // short message above the keyboard (like "✅ +20")
+  await ctx.answerCbQuery('⚠️ لطفاً اول عضو کانال شو!', { show_alert: false }).catch(() => {});
   return false;
 }
 
@@ -393,8 +394,8 @@ const lobbyButtons = (level) => [
 const TILE_ROWS = { 4: [4], 5: [3, 2], 6: [3, 3] };
 
 function roomKeyboard(r) {
-  if (r.needJoin && r.phase === 'lobby') {
-    // the "join" button sits right next to the team buttons, same inline style
+  if (r.phase === 'lobby') {
+    // "join" button is always visible in lobby, and it disappears when the game starts
     return [
       [
         { text: '🔵 تیم آبی', callback_data: `T:blue:${r.level}` },
@@ -406,7 +407,6 @@ function roomKeyboard(r) {
       ],
     ];
   }
-  if (r.phase === 'lobby') return lobbyButtons(r.level);
   if (r.phase === 'round') {
     const sizes = TILE_ROWS[r.tiles.length] || [4, 4, 4];
     const rows = [];
