@@ -7,7 +7,7 @@ const PORT = process.env.PORT || 3000;
 
 // ⚠️ آیدی و لینک کانال
 const REQUIRED_CHANNEL = '@Nimkat000';
-const CHANNEL_LINK = 'https://t.me/Nimkat000';
+const CHANNEL_LINK = 'https://telegram.me/Nimkat000'; // ← از telegram.me استفاده می‌کنیم
 
 const ROUNDS = 5;
 const ROUND_TIMES = { easy: 16000, medium: 19000, hard: 23000 }; // +2s per level
